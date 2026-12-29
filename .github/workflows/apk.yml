@@ -1,0 +1,30 @@
+name: Aplikacja na Androida
+on:
+  push:
+    branches: [main]
+    paths: ['3d/**', 'android/**', '.github/workflows/apk.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: apk, cancel-in-progress: true }
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BUILD_NUMBER: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.7' }
+      - run: gradle --no-daemon -p android :app:assembleRelease
+      - run: cp android/app/build/outputs/apk/release/app-release.apk DiscGolf3D.apk
+      - name: Plik do pobrania
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view aplikacja >/dev/null 2>&1 || gh release create aplikacja --title "Disc Golf 3D na Androida" --notes "Najnowsza wersja testowa aplikacji." --latest
+          gh release upload aplikacja DiscGolf3D.apk --clobber
+          gh release edit aplikacja --notes "Wersja testowa 1.${BUILD_NUMBER}. Pobierz plik DiscGolf3D.apk i otwórz go na telefonie."
